@@ -44,8 +44,10 @@ for _, row in df.iterrows():
         "V0": float(row["Initial Water (m³)"]),
         "Q_clean": float(row["Clean Outflow (m³/min)"]),
         "Q_out": Q_out,
-        "Q_in": local_in
-    }
+        "Q_in": local_in,
+        "blockage": float(row["Blockage (%)"]),
+
+  }
 
 # Network Coupling (Eq. 4: Multi-level upstream-to-downstream propagation)
 # Run multiple passes so chains like A -> B -> C -> D calculate properly
@@ -86,16 +88,34 @@ else:
 
 cols = st.columns(len(results))
 for idx, (name, r) in enumerate(results.items()):
-    with cols[idx]:
-        st.markdown(f"### {name}")
-        st.caption(f"Flows into: **{r['Feeds Into']}**")
-        st.write(f"**Inflow ($Q_{{in}}$):** {r['Q_in']:.2f} m³/m | **Outflow ($Q_{{out}}$):** {r['Q_out']:.2f} m³/m")
-        if r["t_flood"] is None:
-            st.success("✅ Safe (No Overflow)")
-        else:
-            st.warning(f"🟡 Yellow Alert (75%): **{r['t_yellow']} min**")
-            st.error(f"🔴 Red Alert (90%): **{r['t_red']} min**")
-            st.metric("🚨 Critical Overflow (100%)", f"{r['t_flood']} mins")
+            with cols[idx]:
+            st.markdown(f"### {name}")
+            st.caption(f"Flows into: **{r['Feeds Into']}**")
+            st.write(f"**Inflow ($Q_{{in}}$):** {r['Q_in']:.2f} m³/m | **Outflow ($Q_{{out}}$):** {r['Q_out']:.2f} m³/m")
+            
+            # Get blockage % for tailored action advice
+                    b_pct = r["blockage"]
+
+            
+            if r["t_flood"] is None:
+                st.success("✅ Safe (No Overflow)")
+                if b_pct >= 30:
+                    st.info(f"🧹 **Preventive Action:** Schedule routine desilting ({int(b_pct)}% blocked).")
+                else:
+                    st.caption("🛡️ **Action:** Normal monitoring only.")
+            else:
+                st.warning(f"🟡 Yellow Alert (75%): **{r['t_yellow']} min**")
+                st.error(f"🔴 Red Alert (90%): **{r['t_red']} min**")
+                st.metric("🚨 Critical Overflow (100%)", f"{r['t_flood']} mins")
+                
+                # Dynamic Action Recommendation based on urgency & blockage
+                if r["t_flood"] <= 20:
+                    st.error(f"⚡ **IMMEDIATE ACTION:** Open Bypass Gate at {r['t_red']}m & divert market traffic!")
+                elif b_pct >= 25:
+                    st.warning(f"🚜 **NEAR-FUTURE ACTION:** Dispatch crew before {r['t_yellow']}m to clear {int(b_pct)}% plastic blockage.")
+                else:
+                    st.info(f"🚪 **STANDBY ACTION:** Alert operator to ready Bypass Gate by {r['t_red']}m.")
+
 
 # --- 5. ANIMATED 2D DRAIN WATER LEVEL SIMULATION (EQUATIONS 5 & 7) ---
 st.subheader("3️⃣ Animated Water Level Simulation (With Bypass Gate Intervention)")
